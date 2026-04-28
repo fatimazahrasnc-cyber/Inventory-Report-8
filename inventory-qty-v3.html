@@ -1,0 +1,1350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inventory — Calculated Quantities</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f4f6f9;--surface:#fff;--border:#dde2ea;--border2:#c8d0dc;
+  --accent:#1d6fce;--accent-lt:#e8f1fb;
+  --green:#1a7f37;--green-lt:#e6f4ea;
+  --red:#cf222e;--red-lt:#ffeef0;
+  --amber:#9a6700;--amber-lt:#fff8c5;
+  --purple:#6639ba;--purple-lt:#ede8ff;
+  --teal:#0e7490;--teal-lt:#e0f2f7;
+  --muted:#8391a4;--text:#1c2635;--text-dim:#57657a;--head:#0d1b2a;
+  --mono:'IBM Plex Mono',monospace;--sans:'Plus Jakarta Sans',system-ui,sans-serif;
+  --radius:8px;--shadow:0 1px 3px rgba(0,0,0,.07),0 4px 12px rgba(0,0,0,.05)
+}
+html,body{height:100%}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;padding:14px;font-size:13px}
+
+/* Topbar */
+.topbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 14px;margin-bottom:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);position:sticky;top:0;z-index:200}
+.brand{font-size:13px;font-weight:800;color:var(--accent);letter-spacing:.03em;white-space:nowrap}
+.vsep{width:1px;height:20px;background:var(--border2);flex-shrink:0}
+.load-btn{padding:7px 16px;border:none;border-radius:6px;cursor:pointer;font-family:var(--sans);font-size:12px;font-weight:700;background:var(--accent);color:#fff;transition:opacity .15s,transform .1s;white-space:nowrap}
+.load-btn:hover:not(:disabled){opacity:.87;transform:translateY(-1px)}
+.load-btn:disabled{opacity:.42;cursor:not-allowed}
+.sec-btn{padding:7px 12px;border:1px solid var(--border2);border-radius:6px;background:transparent;color:var(--text-dim);font-family:var(--sans);font-size:12px;cursor:pointer;white-space:nowrap;transition:all .15s}
+.sec-btn:hover{background:var(--bg)}
+.search-wrap{position:relative;min-width:140px;max-width:220px;flex:1}
+.search-wrap input{width:100%;padding:6px 10px 6px 28px;background:var(--bg);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-family:var(--mono);font-size:11px;outline:none;transition:border-color .2s}
+.search-wrap input:focus{border-color:var(--accent)}
+.search-wrap input::placeholder{color:var(--muted)}
+.si{position:absolute;left:9px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--muted);pointer-events:none}
+.ctrl-sel{padding:6px 8px;background:var(--bg);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-family:var(--sans);font-size:11px;outline:none;cursor:pointer}
+.date-input{padding:5px 8px;background:var(--bg);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-family:var(--mono);font-size:11px;outline:none;transition:border-color .2s}
+.date-input:focus{border-color:var(--accent)}
+.date-label{font-size:10px;font-weight:700;color:var(--muted);white-space:nowrap}
+.fbtn{padding:5px 10px;border:1px solid var(--border2);border-radius:6px;background:transparent;color:var(--text-dim);font-family:var(--sans);font-size:11px;cursor:pointer;transition:all .15s;white-space:nowrap}
+.fbtn.on{background:var(--accent-lt);color:var(--accent);border-color:#90bdf0;font-weight:700}
+.prog-wrap{flex:1;min-width:60px;max-width:140px;height:4px;background:var(--border);border-radius:2px;overflow:hidden}
+.prog-bar{height:100%;width:0%;background:var(--accent);border-radius:2px;transition:width .2s}
+.status-txt{font-family:var(--mono);font-size:10px;color:var(--muted);white-space:nowrap;min-width:220px}
+
+/* Date filter bar */
+.date-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 14px;margin-bottom:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+.date-bar-title{font-size:11px;font-weight:700;color:var(--head)}
+.date-quick{padding:4px 10px;border:1px solid var(--border2);border-radius:20px;background:transparent;color:var(--text-dim);font-family:var(--sans);font-size:10px;cursor:pointer;transition:all .15s;white-space:nowrap}
+.date-quick.active{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
+
+/* Phase panel */
+.phase-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.phase-title{font-size:11px;font-weight:800;color:var(--head);margin-bottom:8px}
+.phase-list{display:flex;flex-direction:column;gap:3px}
+.phase-row{display:flex;align-items:center;gap:8px;font-size:10px;font-family:var(--mono);padding:3px 0;border-bottom:1px solid #f0f3f7}
+.phase-row:last-child{border-bottom:none}
+.ph-icon{width:14px;text-align:center;flex-shrink:0}
+.ph-name{flex:1;color:var(--text-dim)}
+.ph-name.active{color:var(--accent);font-weight:700}
+.ph-name.done{color:var(--green)}
+.ph-name.error{color:var(--red)}
+.ph-count{font-size:10px;color:var(--head);font-weight:600;min-width:140px;text-align:right}
+.ph-bar-wrap{width:70px;height:3px;background:var(--border);border-radius:2px;overflow:hidden}
+.ph-bar{height:100%;width:0%;border-radius:2px;transition:width .3s}
+.ph-bar.active{background:var(--accent)}.ph-bar.done{background:var(--green)}.ph-bar.error{background:var(--red)}
+
+/* Info bar */
+.info-bar{padding:8px 14px;border-radius:var(--radius);margin-bottom:10px;font-size:11px;font-family:var(--mono);border:1px solid}
+.info-bar.ok{background:var(--green-lt);color:var(--green);border-color:#aaddb8}
+.info-bar.warn{background:var(--amber-lt);color:var(--amber);border-color:#e8d060}
+
+/* Stats */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;margin-bottom:12px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:11px 13px;box-shadow:var(--shadow)}
+.stat-label{font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.12em;margin-bottom:3px}
+.stat-value{font-family:var(--mono);font-size:20px;font-weight:600;color:var(--head);line-height:1}
+.stat-sub{font-size:10px;color:var(--text-dim);margin-top:2px}
+
+/* Tabs */
+.tab-bar{display:flex;gap:2px;border-bottom:2px solid var(--border)}
+.tab{padding:8px 15px;font-size:11px;font-weight:700;cursor:pointer;color:var(--text-dim);border-radius:6px 6px 0 0;transition:all .15s;white-space:nowrap;border:1px solid transparent;border-bottom:none;margin-bottom:-2px}
+.tab:hover{color:var(--accent)}
+.tab.active{background:var(--surface);color:var(--accent);border-color:var(--border);border-bottom-color:var(--surface)}
+
+/* Table */
+.tbl-wrap{background:var(--surface);border:1px solid var(--border);border-top:none;border-radius:0 0 var(--radius) var(--radius);box-shadow:var(--shadow);overflow:hidden;margin-bottom:16px}
+.tbl-scroll{overflow-x:auto;max-height:calc(100vh - 340px);overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead{position:sticky;top:0;z-index:10}
+thead tr.cg-row{background:#edf1f7}
+th.cg{padding:4px 10px 3px;font-size:8px;font-weight:800;text-transform:uppercase;letter-spacing:.14em;text-align:center;border-bottom:1px solid var(--border);border-right:1px solid var(--border2)}
+th.cg:last-child{border-right:none}
+.cg-id{color:#4a5a6e}.cg-qty{color:#0e7490;background:#e0f6fb}.cg-val{color:#1a7f37;background:#e6f4ea}
+.cg-pri{color:#7a4f00;background:#fef9e7}.cg-div{color:#6639ba;background:#ede8ff}.cg-cf{color:#9a6700;background:#fff8c5}.cg-misc{color:#4a5a6e}
+thead tr.hdr-row{background:#f6f8fb}
+th{padding:8px 10px;text-align:left;font-family:var(--mono);font-size:9px;font-weight:600;color:var(--text-dim);text-transform:uppercase;letter-spacing:.07em;border-bottom:2px solid var(--border2);border-right:1px solid #edf1f7;white-space:nowrap;user-select:none}
+th:last-child{border-right:none}.th.r{text-align:right}.th.c{text-align:center}
+tbody tr{border-bottom:1px solid #edf1f7;transition:background .08s}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:#f3f7ff}
+td{padding:7px 10px;vertical-align:middle;border-right:1px solid #f0f3f7}
+td:last-child{border-right:none}
+.td-name{font-weight:600;color:var(--head);max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.td-code{font-family:var(--mono);font-size:10px;color:var(--accent);white-space:nowrap}
+.td-unit{font-family:var(--mono);font-size:10px;color:var(--text-dim)}
+.td-num{font-family:var(--mono);font-size:11px;text-align:right;white-space:nowrap}
+.td-dim{color:#c0ccda}
+.neg{color:var(--red)!important;font-weight:600}.pos{color:var(--green);font-weight:600}
+.badge{display:inline-block;padding:2px 7px;border-radius:20px;font-size:9px;font-weight:700;letter-spacing:.04em;white-space:nowrap}
+.b-active{background:var(--green-lt);color:var(--green);border:1px solid #aaddb8}
+.b-inactive{background:var(--red-lt);color:var(--red);border:1px solid #ffbbbc}
+.b-val{background:var(--accent-lt);color:var(--accent);border:1px solid #a8ccf0}
+.b-reorder{background:var(--amber-lt);color:var(--amber);border:1px solid #e8d060}
+.grp-row td{background:#eef2f9;font-size:9px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.16em;padding:4px 10px;border-top:1px solid var(--border2)}
+.div-chip{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;background:var(--purple-lt);color:var(--purple);border:1px solid #c4aef5;white-space:nowrap}
+.div-code{font-family:var(--mono);font-size:9px;color:var(--muted);margin-left:3px}
+.cf-cell{font-family:var(--mono);font-size:10px}
+tfoot tr td{background:#f0f4f9;font-weight:700;border-top:2px solid var(--border2);padding:7px 10px;font-family:var(--mono);font-size:11px}
+
+/* Breakdown tooltip */
+.qty-cell{position:relative;cursor:help}
+.qty-tip{display:none;position:absolute;right:0;top:100%;z-index:300;background:#0d1b2a;color:#e0ecf8;font-family:var(--mono);font-size:10px;padding:10px 14px;border-radius:7px;white-space:nowrap;box-shadow:0 6px 24px rgba(0,0,0,.4);line-height:1.9;min-width:280px;pointer-events:none}
+.qty-cell:hover .qty-tip{display:block}
+.tip-hdr{color:#7dd3fc;font-weight:700;margin-bottom:3px;border-bottom:1px solid #243044;padding-bottom:3px}
+.tip-pos{color:#4ade80}.tip-neg{color:#f87171}.tip-tot{color:#fbbf24;font-weight:700;border-top:1px solid #243044;padding-top:3px;margin-top:2px}
+.tip-row{display:flex;justify-content:space-between;gap:20px}
+
+.err-box{color:var(--red);background:var(--red-lt);border:1px solid #ffbbbc;border-radius:var(--radius);padding:12px 16px;font-size:12px;margin-bottom:14px}
+.empty-state{text-align:center;padding:60px 20px;color:var(--muted);font-size:13px}
+.empty-state .icon{font-size:38px;margin-bottom:10px}
+.pagination{display:flex;align-items:center;justify-content:flex-end;gap:5px;padding:9px 13px;border-top:1px solid var(--border);font-size:11px;color:var(--text-dim);flex-wrap:wrap;background:#fafbfd}
+.pg-btn{padding:4px 9px;border:1px solid var(--border2);border-radius:5px;background:var(--surface);color:var(--text-dim);font-family:var(--sans);font-size:11px;cursor:pointer;transition:all .15s}
+.pg-btn:hover:not(:disabled){background:var(--accent-lt);color:var(--accent);border-color:var(--accent)}
+.pg-btn:disabled{opacity:.3;cursor:not-allowed}
+.pg-btn.cur{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
+.pg-dots{color:var(--muted)}
+
+@media print{
+  .topbar,.tab-bar,.pagination,.stats-grid,.phase-panel,.info-bar,.date-bar,.sec-btn{display:none!important}
+  .tbl-wrap{box-shadow:none;border-radius:0;border:none}.tbl-scroll{max-height:none;overflow:visible}
+  table{font-size:9px} th,td{padding:5px 7px}
+}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- ── Topbar ── -->
+<div class="topbar">
+  <span class="brand">📦 Inventory — Calculated Quantities</span>
+  <div class="vsep"></div>
+  <button class="load-btn" id="load-btn" onclick="loadAll()">⬇ Load &amp; Calculate</button>
+  <button class="sec-btn" onclick="window.print()">🖨 Print</button>
+  <div class="search-wrap"><span class="si">🔍</span>
+    <input type="text" id="search-input" placeholder="Search name / code…" oninput="applyFilters()" disabled>
+  </div>
+  <select class="ctrl-sel" id="sort-select" onchange="applyFilters()" disabled>
+    <option value="name-asc">Name A→Z</option>
+    <option value="name-desc">Name Z→A</option>
+    <option value="code-asc">Code A→Z</option>
+    <option value="qty-hand-desc">Qty On Hand ↓</option>
+    <option value="qty-owned-desc">Qty Owned ↓</option>
+    <option value="val-desc">Total Value ↓</option>
+  </select>
+  <button class="fbtn" id="f-active"  onclick="toggleF('active')"  disabled>Active Only</button>
+  <button class="fbtn" id="f-reorder" onclick="toggleF('reorder')" disabled>Reorder</button>
+  <button class="fbtn" id="f-hasdiv"  onclick="toggleF('hasdiv')"  disabled>Has Division</button>
+  <button class="fbtn" id="f-negqty"  onclick="toggleF('negqty')"  disabled>Negative Qty</button>
+  <div class="prog-wrap"><div class="prog-bar" id="prog-bar"></div></div>
+  <span class="status-txt" id="status-txt">Set date range then press Load &amp; Calculate</span>
+</div>
+
+<!-- ── Date Filter Bar ── -->
+<div class="date-bar">
+  <span class="date-bar-title">📅 Date Range:</span>
+  <span class="date-label">From</span>
+  <input type="date" class="date-input" id="date-from">
+  <span class="date-label">To</span>
+  <input type="date" class="date-input" id="date-to">
+  <div class="vsep"></div>
+  <span class="date-label">Quick:</span>
+  <button class="date-quick" onclick="setQuick('this-month')">This Month</button>
+  <button class="date-quick" onclick="setQuick('this-year')">This Year</button>
+  <button class="date-quick" onclick="setQuick('last-year')">Last Year</button>
+  <button class="date-quick active" onclick="setQuick('all-time')">All Time</button>
+  <div class="vsep"></div>
+  <span id="date-range-label" style="font-size:10px;color:var(--teal);font-family:var(--mono)">No date filter — all transactions included</span>
+</div>
+
+<div id="info-wrap"></div>
+<div id="phase-wrap"></div>
+<div class="stats-grid" id="stats-grid" style="display:none"></div>
+
+<div id="tabs-container" style="display:none">
+  <div class="tab-bar">
+    <div class="tab active" onclick="switchTab('qty')">📊 Quantities (Calculated)</div>
+    <div class="tab" onclick="switchTab('pricing')">💰 Pricing &amp; Valuation</div>
+    <div class="tab" onclick="switchTab('divisions')">🏢 Divisions</div>
+    <div class="tab" onclick="switchTab('customfields')">🏷 Custom Fields</div>
+    <div class="tab" onclick="switchTab('all')">⚙ All Fields</div>
+  </div>
+  <div id="app"></div>
+</div>
+<div id="app-init"></div>
+
+<script>
+/* ══════════════════════════════════
+   postMessage helper — DO NOT MODIFY
+══════════════════════════════════ */
+function postMessageWithResponse(message) {
+  return new Promise((resolve, reject) => {
+    const requestId = crypto.randomUUID();
+    const timer = setTimeout(() => {
+      window.removeEventListener('message', handler);
+      reject(new Error('Timeout — is this running inside Manager.io?'));
+    }, 15000);
+    function handler(event) {
+      if (event.data?.type?.endsWith('-response') && event.data?.requestId === requestId) {
+        clearTimeout(timer);
+        window.removeEventListener('message', handler);
+        resolve(event.data.body);
+      }
+    }
+    window.addEventListener('message', handler);
+    window.parent.postMessage({ ...message, requestId }, '*');
+  });
+}
+
+/* ══════════════════════════════════
+   getInventoryItemBatch
+   Fetches ALL pages — DO NOT SIMPLIFY.
+   Manager.io returns ≤50 records per call.
+   This loop follows next_page_token until
+   every record is loaded.
+══════════════════════════════════ */
+async function getInventoryItemBatch(onProgress) {
+  const allItems = [];
+  let nextToken = null, pageNum = 0, apiTotal = null;
+  do {
+    const path = nextToken
+      ? '/api4/inventory-item-batch?PageSize=99999&next_page_token=' + encodeURIComponent(nextToken)
+      : '/api4/inventory-item-batch?PageSize=99999';
+    const data = await postMessageWithResponse({ type:'api-request', method:'GET', path });
+    const page = Array.isArray(data) ? data : (data.items || data.data || []);
+    allItems.push(...page);
+    nextToken = data.next_page_token || data.nextPageToken || data._links?.next?.href || null;
+    if (apiTotal === null) apiTotal = data.totalCount ?? data.total ?? data.count ?? null;
+    pageNum++;
+    if (onProgress) onProgress(allItems.length, apiTotal, pageNum);
+    if (pageNum >= 1000) break;
+  } while (nextToken);
+  return allItems;
+}
+
+/* ══════════════════════════════════
+   fetchAllPages — exhaustive paginator
+   ALWAYS follows next_page_token until
+   no more pages exist. Never stops early.
+══════════════════════════════════ */
+async function fetchAllPages(basePath) {
+  const all = [];
+  let nextToken = null;
+  let pageNum = 0;
+  do {
+    const sep = basePath.includes('?') ? '&' : '?';
+    const url = nextToken
+      ? `${basePath}${sep}next_page_token=${encodeURIComponent(nextToken)}`
+      : basePath;
+    const data = await postMessageWithResponse({ type:'api-request', method:'GET', path: url });
+    const page = Array.isArray(data) ? data : (data.items || data.data || []);
+    all.push(...page);
+    // Exhaustively follow ALL pagination tokens
+    nextToken = data.next_page_token
+      || data.nextPageToken
+      || data.NextPageToken
+      || data._links?.next?.href
+      || data.links?.next
+      || null;
+    pageNum++;
+    if (pageNum >= 5000) break; // safety ceiling — 5000 pages × 50 = 250,000 records
+  } while (nextToken);
+  return all;
+}
+
+async function safeFetch(path) {
+  try { return await fetchAllPages(path); } catch(e) { return []; }
+}
+
+/* ══════════════════════════════════
+   STATE
+══════════════════════════════════ */
+let _raw = [], _filtered = [], _page = 1, _tab = 'qty';
+const PAGE_SIZE = 50;
+const _filters = { active:false, reorder:false, hasdiv:false, negqty:false };
+let _cfKeyToName = {}, _divKeyToInfo = {};
+let _qty = {};
+let _dateFrom = null; // Date object or null = no filter
+let _dateTo   = null;
+
+const VALUATION = { 1:'Average Cost', 2:'FIFO', 3:'LIFO', 4:'Specific ID' };
+
+/* ── Date helpers ── */
+function getDateRange() {
+  const f = document.getElementById('date-from').value;
+  const t = document.getElementById('date-to').value;
+  return {
+    from: f ? new Date(f + 'T00:00:00') : null,
+    to:   t ? new Date(t + 'T23:59:59') : null,
+  };
+}
+
+function parseDocDate(doc) {
+  const body = doc?.item ?? doc ?? {};
+  const raw = body?.date ?? body?.issueDate ?? body?.transactionDate ??
+              body?.createdAt ?? body?.documentDate ?? null;
+  if (!raw) return null;
+  try { return new Date(raw); } catch(e) { return null; }
+}
+
+function isInDateRange(doc, from, to) {
+  if (!from && !to) return true; // no filter
+  const d = parseDocDate(doc);
+  if (!d) return true; // if we can't parse the date, include it
+  if (from && d < from) return false;
+  if (to   && d > to)   return false;
+  return true;
+}
+
+function setQuick(period) {
+  document.querySelectorAll('.date-quick').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  const now = new Date();
+  const Y = now.getFullYear();
+  const M = now.getMonth();
+  const fromEl = document.getElementById('date-from');
+  const toEl   = document.getElementById('date-to');
+  const label  = document.getElementById('date-range-label');
+
+  if (period === 'all-time') {
+    fromEl.value = ''; toEl.value = '';
+    label.textContent = 'No date filter — all transactions included';
+  } else if (period === 'this-month') {
+    fromEl.value = `${Y}-${String(M+1).padStart(2,'0')}-01`;
+    toEl.value   = `${Y}-${String(M+1).padStart(2,'0')}-${new Date(Y,M+1,0).getDate()}`;
+    label.textContent = `Showing: ${fromEl.value} → ${toEl.value}`;
+  } else if (period === 'this-year') {
+    fromEl.value = `${Y}-01-01`;
+    toEl.value   = `${Y}-12-31`;
+    label.textContent = `Showing: ${Y}-01-01 → ${Y}-12-31`;
+  } else if (period === 'last-year') {
+    fromEl.value = `${Y-1}-01-01`;
+    toEl.value   = `${Y-1}-12-31`;
+    label.textContent = `Showing: ${Y-1}-01-01 → ${Y-1}-12-31`;
+  }
+}
+
+document.getElementById('date-from').addEventListener('change', () => {
+  document.querySelectorAll('.date-quick').forEach(b=>b.classList.remove('active'));
+  updateDateLabel();
+});
+document.getElementById('date-to').addEventListener('change', () => {
+  document.querySelectorAll('.date-quick').forEach(b=>b.classList.remove('active'));
+  updateDateLabel();
+});
+function updateDateLabel() {
+  const f = document.getElementById('date-from').value;
+  const t = document.getElementById('date-to').value;
+  const label = document.getElementById('date-range-label');
+  if (!f && !t) label.textContent = 'No date filter — all transactions included';
+  else label.textContent = `Showing: ${f||'start'} → ${t||'now'}`;
+}
+
+/* ── Helpers ── */
+const esc = s => String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const num = (v,d=0) => v!=null ? Number(v).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d}) : '—';
+function numCell(v,d=2){
+  if(v==null) return `<span class="td-dim">—</span>`;
+  const n=Number(v),f=num(n,d);
+  return n<0?`<span class="neg">${f}</span>`:n>0?`<span class="pos">${f}</span>`:`<span style="color:var(--muted)">0</span>`;
+}
+function showInfo(msg,type='ok'){document.getElementById('info-wrap').innerHTML=`<div class="info-bar ${type}">${msg}</div>`}
+function resolveDiv(val){
+  if(!val) return null;
+  if(typeof val==='string') return _divKeyToInfo[val]??_divKeyToInfo[val.toLowerCase()]??{name:val,code:null};
+  if(typeof val==='object'){const k=val.key??val.id??'';return _divKeyToInfo[k]??_divKeyToInfo[k.toLowerCase?.()]??{name:val.name??val.text??k,code:val.code??null};}
+  return null;
+}
+function cfLabel(key){return _cfKeyToName[key]??_cfKeyToName[key?.toLowerCase()]??key}
+
+/* ══════════════════════════════════
+   LEDGER
+══════════════════════════════════ */
+function newLedger() {
+  return {
+    // Opening (from starting balance — special handling)
+    openingQtyOnHand:    0,
+    openingQtyToDeliver: 0,
+    openingQtyToReceive: 0,
+    openingAvgCost:      0,  // from book value
+    openingTotalCost:    0,
+
+    // Movements
+    goodsReceiptQty:   0,  // IN
+    creditNoteQty:     0,  // IN (customer returns)
+    deliveryNoteQty:   0,  // OUT
+    debitNoteQty:      0,  // OUT (return to supplier)
+    writeOffQty:       0,  // OUT
+    transferInQty:     0,
+    transferOutQty:    0,
+    jvInQty:           0,
+    jvOutQty:          0,
+
+    // For Qty to Deliver / Receive
+    salesInvoiceQty:   0,
+    purchaseOrderQty:  0,
+
+    // For average cost
+    costValueIn:       0,  // sum of (qty × unit cost) for all IN movements
+    costQtyIn:         0,  // sum of qty for all IN movements
+  };
+}
+function ensureLedger(L, key) { if (!L[key]) L[key] = newLedger(); }
+
+/* ══════════════════════════════════
+   LINE EXTRACTION
+   
+   Manager.io line structure (per transaction type):
+   Each document body has a 'lines' array.
+   Each line element has:
+     - inventoryItem: UUID or { key, name } ref
+     - qty / quantity / units: the quantity
+     - unitCost / unitPrice: the cost per unit
+══════════════════════════════════ */
+function getLineItemKey(line) {
+  const c = [
+    line?.inventoryItem,
+    line?.inventoryItem?.key,
+    line?.inventoryItemKey,
+    line?.item,
+    line?.item?.key,
+    line?.stockItem,
+    line?.stockItem?.key,
+    line?.product,
+    line?.product?.key,
+  ];
+  for (const v of c) {
+    if (!v) continue;
+    if (typeof v === 'string' && v.length >= 32) return v;
+    if (typeof v === 'object' && v.key) return v.key;
+  }
+  return null;
+}
+
+function getLineQty(line) {
+  const r = line?.qty ?? line?.quantity ?? line?.units ?? line?.lineQty ?? 0;
+  const n = Number(r);
+  return isNaN(n) ? 0 : Math.abs(n);
+}
+
+function getLineUnitCost(line) {
+  const r = line?.unitCost ?? line?.costPerUnit ?? line?.cost ?? line?.unitPrice ?? line?.price ?? 0;
+  return Math.abs(Number(r) || 0);
+}
+
+/* ══════════════════════════════════
+   PROCESS DOCUMENT BATCH
+   
+   Iterates EVERY document in the batch.
+   For EACH document, iterates EVERY line.
+   Per line: extracts the inventory item UUID
+   and the qty for that specific line.
+   Accumulates into the ledger keyed by item UUID.
+   
+   One document (e.g. one Goods Receipt) can have
+   multiple lines — one per inventory item received.
+   We must process each line independently.
+══════════════════════════════════ */
+function processDocBatch(docs, ledger, field, sign, trackCost, dateFrom, dateTo) {
+  let totalLines = 0;
+  docs.forEach(doc => {
+    // ── Date filter: skip docs outside the range ──
+    if (!isInDateRange(doc, dateFrom, dateTo)) return;
+
+    const body = doc?.item ?? doc ?? {};
+    // Lines array — try all known paths
+    const lines = body?.lines ?? body?.lineItems ?? body?.items ?? body?.entries ?? [];
+    if (!Array.isArray(lines)) return;
+
+    lines.forEach(line => {
+      const itemKey = getLineItemKey(line);
+      if (!itemKey) return;
+      const qty = getLineQty(line);
+      if (!qty) return;
+
+      ensureLedger(ledger, itemKey);
+      ledger[itemKey][field] += qty * sign;
+
+      if (trackCost) {
+        const uc = getLineUnitCost(line);
+        if (uc > 0) {
+          ledger[itemKey].costValueIn += qty * uc;
+          ledger[itemKey].costQtyIn   += qty;
+        }
+      }
+      totalLines++;
+    });
+  });
+  return totalLines;
+}
+
+/* ══════════════════════════════════
+   STARTING BALANCES — special handler
+   
+   From the screenshot, each Starting Balance record
+   is ONE inventory item with:
+   
+   item.inventoryItem → the inventory item UUID
+   item.lines[]       → qty on hand lines per location
+                        each line has: qty (the opening qty)
+   item.qtyToDeliver  → opening qty to deliver
+   item.qtyToReceive  → opening qty to receive
+   item.qtyOwned      → book value qty owned
+   item.averageCost   → average cost per unit
+   item.totalCost     → total book value
+   
+   The "Qty on hand" section has location lines,
+   each with a qty for that location.
+   Total opening Qty On Hand = sum of all location lines.
+══════════════════════════════════ */
+function processStartingBalances(docs, ledger) {
+  let count = 0;
+  docs.forEach(doc => {
+    const body = doc?.item ?? doc ?? {};
+
+    // Get the inventory item this starting balance is for
+    const itemRef = body?.inventoryItem ?? body?.item ?? null;
+    const itemKey = itemRef
+      ? (typeof itemRef === 'string' ? itemRef : (itemRef.key ?? itemRef.id ?? null))
+      : null;
+
+    if (!itemKey) return;
+    ensureLedger(ledger, itemKey);
+
+    // QTY ON HAND — sum of all location lines
+    // Each line in the "Qty on hand" section has a qty per location
+    const qohLines = body?.lines ?? body?.qtyOnHandLines ?? body?.locationLines ?? [];
+    let openingQtyOnHand = 0;
+    if (Array.isArray(qohLines) && qohLines.length > 0) {
+      qohLines.forEach(line => {
+        const q = Number(line?.qty ?? line?.quantity ?? line?.amount ?? 0);
+        openingQtyOnHand += q;
+      });
+    } else {
+      // Fallback: try direct qty field
+      openingQtyOnHand = Number(body?.qty ?? body?.quantity ?? body?.qtyOnHand ?? 0);
+    }
+
+    ledger[itemKey].openingQtyOnHand += openingQtyOnHand;
+
+    // QTY TO DELIVER (opening obligation to deliver)
+    const qtyToDeliver = Number(body?.qtyToDeliver ?? body?.openingQtyToDeliver ?? 0);
+    ledger[itemKey].openingQtyToDeliver += qtyToDeliver;
+
+    // QTY TO RECEIVE (opening obligation to receive)
+    const qtyToReceive = Number(body?.qtyToReceive ?? body?.openingQtyToReceive ?? 0);
+    ledger[itemKey].openingQtyToReceive += qtyToReceive;
+
+    // BOOK VALUE — average cost and total cost
+    const avgCost   = Number(body?.averageCost ?? body?.averageUnitCost ?? body?.unitCost ?? 0);
+    const totalCost = Number(body?.totalCost   ?? body?.bookValue       ?? body?.value    ?? 0);
+
+    if (avgCost > 0 && openingQtyOnHand > 0) {
+      ledger[itemKey].openingAvgCost   = avgCost;
+      ledger[itemKey].openingTotalCost = totalCost > 0 ? totalCost : openingQtyOnHand * avgCost;
+      // Include in cost tracking for weighted avg calculation
+      ledger[itemKey].costValueIn += openingQtyOnHand * avgCost;
+      ledger[itemKey].costQtyIn   += Math.abs(openingQtyOnHand);
+    }
+
+    count++;
+  });
+  return count;
+}
+
+/* ══════════════════════════════════
+   PHASES
+══════════════════════════════════ */
+const PHASES = [
+  { id:'items',    label:'Inventory Items'                        },
+  { id:'meta',     label:'Custom Fields & Divisions'              },
+  { id:'opening',  label:'Starting Balances  (opening position)'  },
+  { id:'receipts', label:'Goods Receipts     (+Qty On Hand)'      },
+  { id:'creditnotes',label:'Credit Notes     (+Qty On Hand)'      },
+  { id:'delivery', label:'Delivery Notes     (−Qty On Hand)'      },
+  { id:'debit',    label:'Debit Notes        (−Qty On Hand)'      },
+  { id:'writeoff', label:'Inventory Write-offs(−Qty On Hand)'     },
+  { id:'transfer', label:'Inventory Transfers (transfers)'        },
+  { id:'jv',       label:'Journal Entries    (manual ±)'          },
+  { id:'salesinv', label:'Sales Invoices     (→Qty to Deliver)'   },
+  { id:'purchord', label:'Purchase Orders    (→Qty to Receive)'   },
+  { id:'calc',     label:'Calculating Final Quantities'           },
+];
+let _ps = {};
+function initPhases(){PHASES.forEach(p=>{_ps[p.id]={status:'pending',count:'',pct:0}});renderPhases()}
+function setPhase(id,status,count='',pct){_ps[id]={status,count,pct:pct??(status==='done'?100:status==='active'?50:0)};renderPhases()}
+function renderPhases(){
+  const icons={pending:'○',active:'⏳',done:'✓',error:'✗'};
+  const rows=PHASES.map(p=>{
+    const s=_ps[p.id]??{status:'pending',count:'',pct:0};
+    return`<div class="phase-row">
+      <div class="ph-icon">${icons[s.status]??'○'}</div>
+      <div class="ph-name ${s.status}">${p.label}</div>
+      <div class="ph-count">${s.count}</div>
+      <div class="ph-bar-wrap"><div class="ph-bar ${s.status}" style="width:${s.pct}%"></div></div>
+    </div>`;
+  }).join('');
+  document.getElementById('phase-wrap').innerHTML=
+    `<div class="phase-panel"><div class="phase-title">📡 Loading & Calculating Quantities</div><div class="phase-list">${rows}</div></div>`;
+}
+
+/* ══════════════════════════════════
+   METADATA
+══════════════════════════════════ */
+async function fetchMetadata(){
+  setPhase('meta','active');
+  const cfEps=['/api4/text-custom-field-batch','/api4/number-custom-field-batch','/api4/date-custom-field-batch','/api4/checkbox-custom-field-batch','/api4/dropdown-custom-field-batch'];
+  const rs=await Promise.allSettled(cfEps.map(ep=>fetchAllPages(ep)));
+  rs.forEach(r=>{
+    if(r.status!=='fulfilled') return;
+    r.value.forEach(row=>{const key=row?.key,name=row?.item?.name??row?.name;if(key&&name){_cfKeyToName[key]=name;_cfKeyToName[key.toLowerCase()]=name;}});
+  });
+  try{
+    const divRows=await fetchAllPages('/api4/division-batch');
+    divRows.forEach(row=>{const key=row?.key,name=row?.item?.name??row?.name,code=row?.item?.code??row?.code;if(key&&name){_divKeyToInfo[key]={name,code};_divKeyToInfo[key.toLowerCase()]={name,code};}});
+  }catch(e){}
+  setPhase('meta','done');
+}
+
+/* ══════════════════════════════════
+   NORMALIZE ITEM
+══════════════════════════════════ */
+function normalize(raw){
+  const it=raw?.item??raw;
+  const cf2=it?.customFields2??{};
+  const cfStrings=cf2.strings??{},cfDecimals=cf2.decimals??{},cfDates=cf2.dates??{};
+  const cfBooleans=cf2.booleans??{},cfStringArrays=cf2.stringArrays??{};
+  const hasCF=!!(Object.keys(cfStrings).length||Object.keys(cfDecimals).length||Object.keys(cfDates).length||Object.keys(cfBooleans).length||Object.keys(cfStringArrays).length);
+  return{
+    key:raw?.key??null,
+    itemCode:it?.itemCode??null,
+    itemName:it?.itemName??it?.nameWithCode??it?.text??'(Unnamed)',
+    unitName:it?.unitName??null,
+    valuationMethod:it?.valuationMethod??null,
+    inactive:it?.inactive??false,
+    reorderPoint:it?.reorderPoint??false,
+    qtyDesired:it?.qtyDesired??0,
+    defPurchasePrice:it?.hasDefaultPurchaseUnitPrice?(it?.defaultPurchaseUnitPrice??0):null,
+    defSalePrice:it?.hasDefaultSalesUnitPrice?(it?.defaultSalesUnitPrice??0):null,
+    defaultQty:it?.hasDefaultQty?(it?.defaultQty??0):null,
+    defaultLineDesc:it?.hasDefaultLineDescription?it?.defaultLineDescription:null,
+    division:resolveDiv(it?.division),
+    defaultDivision:it?.hasDefaultDivision?resolveDiv(it?.defaultDivision):null,
+    divisionEnabled:it?.divisionEnabled??false,
+    incomeAccountName:it?.customIncomeAccount?resolveDiv(it?.incomeAccount)?.name:null,
+    expenseAccountName:it?.customExpenseAccount?resolveDiv(it?.expenseAccount)?.name:null,
+    controlAccountName:resolveDiv(it?.controlAccount)?.name??null,
+    cfStrings,cfDecimals,cfDates,cfBooleans,cfStringArrays,hasCF,
+    // Seed from obsolete field (some Manager versions store opening here)
+    _obsoleteQty: it?.obsolete_StartingBalance2??0,
+    _obsoleteCost:it?.obsolete_StartingBalanceAverageCost2??0,
+  };
+}
+
+/* ══════════════════════════════════
+   MAIN LOAD
+══════════════════════════════════ */
+async function loadAll(){
+  const btn=document.getElementById('load-btn');
+  const bar=document.getElementById('prog-bar');
+  const status=document.getElementById('status-txt');
+  btn.disabled=true;btn.textContent='Loading…';
+  bar.style.width='0%';
+  document.getElementById('app-init').innerHTML='';
+  document.getElementById('stats-grid').style.display='none';
+  document.getElementById('tabs-container').style.display='none';
+  document.getElementById('info-wrap').innerHTML='';
+  ['search-input','sort-select','f-active','f-reorder','f-hasdiv','f-negqty'].forEach(id=>{const el=document.getElementById(id);if(el)el.disabled=true;});
+
+  // Get date range once
+  const { from: dateFrom, to: dateTo } = getDateRange();
+
+  initPhases();
+  const ledger = {};
+
+  try {
+    /* ── Items ── */
+    setPhase('items','active');
+    status.textContent='Fetching inventory items…';
+    const rawItems=await getInventoryItemBatch((loaded,total)=>{
+      status.textContent=`Items: ${loaded.toLocaleString()}${total?` / ${total.toLocaleString()}`:''}`;
+      if(total){bar.style.width=Math.min(8,loaded/total*8)+'%';setPhase('items','active',`${loaded}`,Math.round(loaded/total*100));}
+    });
+    setPhase('items','done',`${rawItems.length} items`);
+    bar.style.width='8%';
+
+    /* ── Metadata ── */
+    status.textContent='Fetching custom fields & divisions…';
+    await fetchMetadata();
+    bar.style.width='12%';
+
+    // Normalize items, seed obsolete opening qty
+    _raw=rawItems.map(r=>normalize(r));
+    _raw.forEach(item=>{
+      if(item._obsoleteQty&&item.key){
+        ensureLedger(ledger,item.key);
+        const qty=Number(item._obsoleteQty);
+        const cost=Number(item._obsoleteCost);
+        ledger[item.key].openingQtyOnHand+=qty;
+        if(cost>0){ledger[item.key].costValueIn+=Math.abs(qty)*cost;ledger[item.key].costQtyIn+=Math.abs(qty);}
+      }
+    });
+
+    /* ── Starting Balances ──
+       Each record = one inventory item's opening position.
+       Structure (from screenshot):
+         item.inventoryItem → UUID of the inventory item
+         item.lines[]       → location lines, each with qty (Qty on hand per location)
+         item.qtyToDeliver  → opening qty to deliver
+         item.qtyToReceive  → opening qty to receive
+         item.averageCost   → average cost (book value section)
+         item.totalCost     → total cost (book value section)
+    */
+    setPhase('opening','active');
+    status.textContent='Fetching starting balances…';
+    const openingDocs=await safeFetch('/api4/starting-balance-batch');
+    const obCount=processStartingBalances(openingDocs,ledger);
+    setPhase('opening','done',`${openingDocs.length} records · ${obCount} items with opening balance`);
+    bar.style.width='18%';
+
+    /* ── Goods Receipts ──
+       Items received from suppliers.
+       Each GR document has multiple lines, one per inventory item received.
+       Effect: +Qty On Hand for each item on each line.
+       Also provides cost data for average cost calculation.
+    */
+    setPhase('receipts','active');
+    status.textContent='Fetching goods receipts…';
+    const receiptDocs=await safeFetch('/api4/goods-receipt-batch');
+    const grLines=processDocBatch(receiptDocs,ledger,'goodsReceiptQty',+1,true,dateFrom,dateTo);
+    setPhase('receipts','done',`${receiptDocs.length} docs · ${grLines} lines`);
+    bar.style.width='28%';
+
+    /* ── Credit Notes ──
+       Customer returns items to us — increases our stock.
+       Effect: +Qty On Hand
+    */
+    setPhase('creditnotes','active');
+    status.textContent='Fetching credit notes…';
+    const creditDocs=await safeFetch('/api4/credit-note-batch');
+    const cnLines=processDocBatch(creditDocs,ledger,'creditNoteQty',+1,false,dateFrom,dateTo);
+    setPhase('creditnotes','done',`${creditDocs.length} docs · ${cnLines} lines`);
+    bar.style.width='36%';
+
+    /* ── Delivery Notes ──
+       Items shipped to customers — decreases our stock.
+       IMPORTANT: Must fetch ALL pages exhaustively.
+       Effect: −Qty On Hand
+                Also reduces Qty to Deliver (fulfills sales invoices)
+    */
+    setPhase('delivery','active');
+    status.textContent='Fetching delivery notes (ALL pages)…';
+    const deliveryDocs=await safeFetch('/api4/delivery-note-batch');
+    const dnLines=processDocBatch(deliveryDocs,ledger,'deliveryNoteQty',+1,false,dateFrom,dateTo);
+    setPhase('delivery','done',`${deliveryDocs.length} docs · ${dnLines} lines`);
+    bar.style.width='45%';
+
+    /* ── Debit Notes ──
+       We return items to suppliers.
+       Effect: −Qty On Hand
+    */
+    setPhase('debit','active');
+    status.textContent='Fetching debit notes…';
+    const debitDocs=await safeFetch('/api4/debit-note-batch');
+    const dbLines=processDocBatch(debitDocs,ledger,'debitNoteQty',+1,false,dateFrom,dateTo);
+    setPhase('debit','done',`${debitDocs.length} docs · ${dbLines} lines`);
+    bar.style.width='52%';
+
+    /* ── Inventory Write-offs ──
+       Damaged, expired, lost, or adjustment removals.
+       Effect: −Qty On Hand
+    */
+    setPhase('writeoff','active');
+    status.textContent='Fetching inventory write-offs…';
+    const writeOffDocs=await safeFetch('/api4/inventory-write-off-batch');
+    const woLines=processDocBatch(writeOffDocs,ledger,'writeOffQty',+1,false,dateFrom,dateTo);
+    setPhase('writeoff','done',`${writeOffDocs.length} docs · ${woLines} lines`);
+    bar.style.width='58%';
+
+    /* ── Inventory Transfers ──
+       Stock moved between locations (net = 0 for total stock).
+       We record both IN and OUT to track completeness.
+    */
+    setPhase('transfer','active');
+    status.textContent='Fetching inventory transfers…';
+    const transferDocs=await safeFetch('/api4/inventory-transfer-batch');
+    processDocBatch(transferDocs,ledger,'transferOutQty',+1,false,dateFrom,dateTo);
+    processDocBatch(transferDocs,ledger,'transferInQty', +1,false,dateFrom,dateTo);
+    setPhase('transfer','done',`${transferDocs.length} docs`);
+    bar.style.width='63%';
+
+    /* ── Journal Entries ──
+       Manual inventory adjustments.
+       Debit side = inventory IN (+Qty On Hand)
+       Credit side = inventory OUT (−Qty On Hand)
+    */
+    setPhase('jv','active');
+    status.textContent='Fetching journal entries…';
+    const jvDocs=await safeFetch('/api4/journal-entry-batch');
+    let jvLines=0;
+    jvDocs.forEach(doc=>{
+      if(!isInDateRange(doc,dateFrom,dateTo)) return;
+      const body=doc?.item??doc??{};
+      const lines=body?.lines??body?.lineItems??body?.entries??[];
+      lines.forEach(line=>{
+        const itemKey=getLineItemKey(line);
+        if(!itemKey) return;
+        const qty=getLineQty(line);
+        if(!qty) return;
+        ensureLedger(ledger,itemKey);
+        const isDebit=
+          (line?.debit!=null&&Number(line.debit)>0)||
+          (line?.type??'').toLowerCase().includes('debit')||
+          (line?.debitCredit??'').toLowerCase()==='debit'||
+          (line?.side??'').toLowerCase()==='debit'||
+          line?.isDebit===true;
+        if(isDebit){ledger[itemKey].jvInQty+=qty;}
+        else{ledger[itemKey].jvOutQty+=qty;}
+        jvLines++;
+      });
+    });
+    setPhase('jv','done',`${jvDocs.length} docs · ${jvLines} lines`);
+    bar.style.width='70%';
+
+    /* ── Sales Invoices ──
+       Each line = qty committed to a customer.
+       Creates obligation to deliver.
+       Effect: Increases Qty to Deliver
+       
+       NOTE: Negative Qty to Deliver means sales
+       invoice entered but delivery note pending.
+    */
+    setPhase('salesinv','active');
+    status.textContent='Fetching sales invoices (ALL pages)…';
+    const salesDocs=await safeFetch('/api4/sales-invoice-batch');
+    const siLines=processDocBatch(salesDocs,ledger,'salesInvoiceQty',+1,false,dateFrom,dateTo);
+    setPhase('salesinv','done',`${salesDocs.length} docs · ${siLines} lines`);
+    bar.style.width='82%';
+
+    /* ── Purchase Orders ──
+       Each line = qty expected to arrive.
+       Creates expectation to receive.
+       Effect: Increases Qty to Receive
+       
+       NOTE: Negative Qty to Receive means purchase
+       invoice entered but goods receipt pending.
+    */
+    setPhase('purchord','active');
+    status.textContent='Fetching purchase orders (ALL pages)…';
+    const purchDocs=await safeFetch('/api4/purchase-order-batch');
+    const poLines=processDocBatch(purchDocs,ledger,'purchaseOrderQty',+1,false,dateFrom,dateTo);
+    setPhase('purchord','done',`${purchDocs.length} docs · ${poLines} lines`);
+    bar.style.width='90%';
+
+    /* ── Calculate Final Quantities ── */
+    setPhase('calc','active');
+    status.textContent='Calculating quantities…';
+
+    _qty={};
+    _raw.forEach(item=>{
+      const k=item.key;
+      if(!k) return;
+      const L=ledger[k]??newLedger();
+
+      /*
+        QTY ON HAND — physical stock currently available
+        ═══════════════════════════════════════════════
+        + Opening Qty On Hand   (from Starting Balance)
+        + Goods Receipts        (received from suppliers)
+        + Credit Notes          (returned by customers)
+        + Transfer In           (moved in from other locations)
+        − Delivery Notes        (shipped to customers)
+        − Debit Notes           (returned to suppliers)
+        − Inventory Write-offs  (damaged / lost / expired)
+        − Transfer Out          (moved to other locations)
+        + JV In                 (manual adjustment increase)
+        − JV Out                (manual adjustment decrease)
+      */
+      const qtyOnHand =
+          L.openingQtyOnHand
+        + L.goodsReceiptQty
+        + L.creditNoteQty
+        + L.transferInQty
+        - L.deliveryNoteQty
+        - L.debitNoteQty
+        - L.writeOffQty
+        - L.transferOutQty
+        + L.jvInQty
+        - L.jvOutQty;
+
+      /*
+        QTY TO DELIVER — sales invoiced but not yet shipped
+        ═══════════════════════════════════════════════════
+        = Opening Qty to Deliver
+        + Sales Invoice qty     (new obligations created)
+        − Delivery Note qty     (obligations fulfilled)
+        
+        If NEGATIVE: sales invoice entered but delivery note pending.
+        We preserve negative sign — Manager shows it negative too.
+      */
+      const qtyToDeliver =
+          L.openingQtyToDeliver
+        + L.salesInvoiceQty
+        - L.deliveryNoteQty;
+
+      /*
+        QTY TO RECEIVE — purchase ordered but not yet arrived
+        ═══════════════════════════════════════════════════
+        = Opening Qty to Receive
+        + Purchase Order qty    (new expectations created)
+        − Goods Receipt qty     (expectations fulfilled)
+        
+        If NEGATIVE: purchase invoice entered but goods receipt pending.
+      */
+      const qtyToReceive =
+          L.openingQtyToReceive
+        + L.purchaseOrderQty
+        - L.goodsReceiptQty;
+
+      /*
+        QTY OWNED — total economic ownership
+        ══════════════════════════════════════
+        = Qty On Hand
+        + Qty to Receive    (coming in)
+        − Qty to Deliver    (owed to customers)
+      */
+      const qtyOwned = qtyOnHand + qtyToReceive - qtyToDeliver;
+
+      /*
+        AVERAGE COST — weighted average of all inflows
+        ═══════════════════════════════════════════════
+        Uses opening cost + all goods receipt costs.
+        Falls back to default purchase price.
+      */
+      const avgCost = L.costQtyIn > 0
+        ? (L.costValueIn / L.costQtyIn)
+        : (item.defPurchasePrice ?? 0);
+
+      /*
+        TOTAL VALUE — stock × average cost
+      */
+      const totalValue = qtyOnHand > 0 ? qtyOnHand * avgCost : 0;
+
+      _qty[k] = { ...L, qtyOnHand, qtyToDeliver, qtyToReceive, qtyOwned, avgCost, totalValue };
+    });
+
+    setPhase('calc','done',`${_raw.length} items calculated`);
+    bar.style.width='100%';
+
+    const nonZero=Object.values(_qty).filter(q=>q.qtyOnHand!==0).length;
+    const totalLines=[grLines,cnLines,dnLines,dbLines,woLines,siLines,poLines,jvLines].reduce((a,b)=>a+b,0);
+    const dateNote=dateFrom||dateTo?` [date filtered: ${document.getElementById('date-from').value||'start'} → ${document.getElementById('date-to').value||'now'}]`:'';
+    status.textContent=`✓ ${_raw.length} items · ${nonZero} non-zero · ${totalLines.toLocaleString()} tx lines${dateNote}`;
+    showInfo(
+      `✓ Calculated from: Starting Balances (${openingDocs.length}) + Goods Receipts (${receiptDocs.length} docs, ${grLines} lines) + `+
+      `Credit Notes (${creditDocs.length}, ${cnLines} lines) − Delivery Notes (${deliveryDocs.length}, ${dnLines} lines) − `+
+      `Debit Notes (${debitDocs.length}, ${dbLines} lines) − Write-offs (${writeOffDocs.length}, ${woLines} lines) + `+
+      `JVs (${jvDocs.length}) + Sales Invoices (${salesDocs.length}, ${siLines} lines) + Purchase Orders (${purchDocs.length}, ${poLines} lines)`,
+      'ok'
+    );
+
+    btn.textContent='↺ Recalculate';btn.disabled=false;
+    ['search-input','sort-select','f-active','f-reorder','f-hasdiv','f-negqty'].forEach(id=>{const el=document.getElementById(id);if(el)el.disabled=false;});
+    document.getElementById('tabs-container').style.display='block';
+    _page=1;
+    applyFilters();
+
+  }catch(err){
+    status.textContent='⚠ '+err.message;
+    btn.textContent='↺ Retry';btn.disabled=false;
+    document.getElementById('app-init').innerHTML=`<div class="err-box">⚠ ${esc(err.message)}<br><small>Make sure this is running inside Manager.io</small></div>`;
+    PHASES.forEach(p=>{if(_ps[p.id]?.status==='active')setPhase(p.id,'error');});
+  }
+}
+
+/* ══════════════════════════════════
+   BREAKDOWN TOOLTIP CELL
+══════════════════════════════════ */
+function breakdownCell(itemKey, field) {
+  const q=_qty[itemKey];
+  if(!q) return `<span class="td-dim">—</span>`;
+  const v=q[field]??0;
+  const fv=num(v,4);
+  const cls=v<0?'neg':v>0?'pos':'';
+  const spanVal=cls?`<span class="${cls}">${fv}</span>`:`<span style="color:var(--muted)">0</span>`;
+
+  function row(label,value,positive){
+    if(!value&&value!==0) return '';
+    const n=Number(value);
+    const f=num(n,4);
+    const c=n>0?(positive?'tip-pos':'tip-neg'):n<0?(positive?'tip-neg':'tip-pos'):'';
+    return `<div class="tip-row"><span>${label}</span><span class="${c}">${f}</span></div>`;
+  }
+
+  let tip='';
+  if(field==='qtyOnHand'){
+    tip=`<div class="tip-hdr">Qty On Hand Breakdown</div>
+      ${row('Opening Balance',     q.openingQtyOnHand,    true)}
+      ${row('+ Goods Receipts',    q.goodsReceiptQty,     true)}
+      ${row('+ Credit Notes',      q.creditNoteQty,       true)}
+      ${row('+ Transfer In',       q.transferInQty,       true)}
+      ${row('− Delivery Notes',    q.deliveryNoteQty,     false)}
+      ${row('− Debit Notes',       q.debitNoteQty,        false)}
+      ${row('− Write-offs',        q.writeOffQty,         false)}
+      ${row('− Transfer Out',      q.transferOutQty,      false)}
+      ${row('+ JV In',             q.jvInQty,             true)}
+      ${row('− JV Out',            q.jvOutQty,            false)}
+      <div class="tip-tot tip-row"><span>= Qty On Hand</span><span>${fv}</span></div>`;
+  } else if(field==='qtyToDeliver'){
+    tip=`<div class="tip-hdr">Qty to Deliver Breakdown</div>
+      ${row('Opening Qty to Deliver', q.openingQtyToDeliver, true)}
+      ${row('+ Sales Invoices',       q.salesInvoiceQty,     true)}
+      ${row('− Delivery Notes',       q.deliveryNoteQty,     false)}
+      <div class="tip-tot tip-row"><span>= Qty to Deliver</span><span>${fv}</span></div>
+      <div style="font-size:9px;color:#94a3b8;margin-top:4px">Negative = invoice entered, delivery pending</div>`;
+  } else if(field==='qtyToReceive'){
+    tip=`<div class="tip-hdr">Qty to Receive Breakdown</div>
+      ${row('Opening Qty to Receive', q.openingQtyToReceive, true)}
+      ${row('+ Purchase Orders',      q.purchaseOrderQty,    true)}
+      ${row('− Goods Receipts',       q.goodsReceiptQty,     false)}
+      <div class="tip-tot tip-row"><span>= Qty to Receive</span><span>${fv}</span></div>
+      <div style="font-size:9px;color:#94a3b8;margin-top:4px">Negative = purchase invoice entered, receipt pending</div>`;
+  } else if(field==='qtyOwned'){
+    tip=`<div class="tip-hdr">Qty Owned Breakdown</div>
+      ${row('Qty On Hand',      q.qtyOnHand,    true)}
+      ${row('+ Qty to Receive', q.qtyToReceive, true)}
+      ${row('− Qty to Deliver', q.qtyToDeliver, false)}
+      <div class="tip-tot tip-row"><span>= Qty Owned</span><span>${fv}</span></div>`;
+  }
+
+  return tip
+    ?`<div class="qty-cell">${spanVal}<div class="qty-tip">${tip}</div></div>`
+    :spanVal;
+}
+
+/* ══════════════════════════════════
+   FILTERS & SORT
+══════════════════════════════════ */
+function toggleF(key){
+  _filters[key]=!_filters[key];
+  document.getElementById('f-'+key)?.classList.toggle('on',_filters[key]);
+  _page=1;applyFilters();
+}
+function applyFilters(){
+  const q=(document.getElementById('search-input')?.value??'').trim().toLowerCase();
+  const sk=document.getElementById('sort-select')?.value??'name-asc';
+  let list=_raw.filter(i=>{
+    if(_filters.active&&i.inactive) return false;
+    if(_filters.reorder&&!i.reorderPoint) return false;
+    if(_filters.hasdiv&&!i.division) return false;
+    const iq=_qty[i.key]??{};
+    if(_filters.negqty&&!((iq.qtyOnHand??0)<0||(iq.qtyOwned??0)<0)) return false;
+    if(q&&!(i.itemName.toLowerCase().includes(q)||(i.itemCode??'').toLowerCase().includes(q))) return false;
+    return true;
+  });
+  list.sort((a,b)=>{
+    const qa=_qty[a.key]??{},qb=_qty[b.key]??{};
+    switch(sk){
+      case 'name-asc':       return a.itemName.localeCompare(b.itemName);
+      case 'name-desc':      return b.itemName.localeCompare(a.itemName);
+      case 'code-asc':       return (a.itemCode??'zzz').localeCompare(b.itemCode??'zzz');
+      case 'qty-hand-desc':  return (qb.qtyOnHand??-Infinity)-(qa.qtyOnHand??-Infinity);
+      case 'qty-owned-desc': return (qb.qtyOwned??-Infinity)-(qa.qtyOwned??-Infinity);
+      case 'val-desc':       return (qb.totalValue??-Infinity)-(qa.totalValue??-Infinity);
+      default:               return a.itemName.localeCompare(b.itemName);
+    }
+  });
+  _filtered=list;renderStats();renderContent();
+}
+
+/* STATS */
+function renderStats(){
+  const total=_raw.length,active=_raw.filter(i=>!i.inactive).length;
+  const neg=_raw.filter(i=>(_qty[i.key]?.qtyOnHand??0)<0).length;
+  const tHand=_raw.reduce((s,i)=>s+(_qty[i.key]?.qtyOnHand??0),0);
+  const tDeliver=_raw.reduce((s,i)=>s+(_qty[i.key]?.qtyToDeliver??0),0);
+  const tReceive=_raw.reduce((s,i)=>s+(_qty[i.key]?.qtyToReceive??0),0);
+  const tValue=_raw.reduce((s,i)=>s+(_qty[i.key]?.totalValue??0),0);
+  document.getElementById('stats-grid').style.display='grid';
+  document.getElementById('stats-grid').innerHTML=[
+    ['Total Items',   total,          'inventory records',   'var(--head)'],
+    ['Active',        active,         `${total?Math.round(active/total*100):0}% of total`,'var(--green)'],
+    ['Total On Hand', num(tHand,2),   'calculated stock',    'var(--teal)'],
+    ['To Deliver',    num(tDeliver,2),'pending delivery',    'var(--amber)'],
+    ['To Receive',    num(tReceive,2),'pending receipt',     'var(--purple)'],
+    ['Total Value',   num(tValue,0),  'on-hand × avg cost',  'var(--accent)'],
+    ['Negative Qty',  neg,            'below zero items',    neg>0?'var(--red)':'var(--muted)'],
+  ].map(([l,v,s,c])=>`<div class="stat-card"><div class="stat-label">${l}</div><div class="stat-value" style="color:${c}">${typeof v==='number'?v.toLocaleString():v}</div><div class="stat-sub">${s}</div></div>`).join('');
+}
+
+/* TABS */
+function switchTab(tab){
+  _tab=tab;_page=1;
+  const tabs=['qty','pricing','divisions','customfields','all'];
+  document.querySelectorAll('.tab').forEach((el,i)=>el.classList.toggle('active',tabs[i]===tab));
+  renderContent();
+}
+function renderContent(){
+  switch(_tab){
+    case 'qty':renderQtyTab();break;
+    case 'pricing':renderPricingTab();break;
+    case 'divisions':renderDivisionsTab();break;
+    case 'customfields':renderCFTab();break;
+    case 'all':renderAllTab();break;
+  }
+}
+
+/* PAGINATION */
+function pageSlice(){
+  const total=_filtered.length,totalPages=Math.max(1,Math.ceil(total/PAGE_SIZE));
+  if(_page>totalPages)_page=totalPages;
+  const start=(_page-1)*PAGE_SIZE;
+  return{items:_filtered.slice(start,start+PAGE_SIZE),start,total,totalPages};
+}
+function pgHTML(total,totalPages,start){
+  if(totalPages<=1&&total<=PAGE_SIZE) return '';
+  const p=_page,mb=7;
+  let ps=Math.max(1,p-3),pe=Math.min(totalPages,ps+mb-1);
+  if(pe-ps<mb-1)ps=Math.max(1,pe-mb+1);
+  let b='';
+  if(ps>1)b+=`<button class="pg-btn" onclick="goPage(1)">1</button>${ps>2?'<span class="pg-dots">…</span>':''}`;
+  for(let i=ps;i<=pe;i++)b+=`<button class="pg-btn${i===p?' cur':''}" onclick="goPage(${i})">${i}</button>`;
+  if(pe<totalPages)b+=`${pe<totalPages-1?'<span class="pg-dots">…</span>':''}<button class="pg-btn" onclick="goPage(${totalPages})">${totalPages}</button>`;
+  return`<div class="pagination"><span>Rows ${start+1}–${Math.min(start+PAGE_SIZE,total)} of ${total.toLocaleString()}</span><button class="pg-btn" onclick="goPage(${p-1})" ${p<=1?'disabled':''}>← Prev</button>${b}<button class="pg-btn" onclick="goPage(${p+1})" ${p>=totalPages?'disabled':''}>Next →</button></div>`;
+}
+function goPage(p){
+  const tp=Math.max(1,Math.ceil(_filtered.length/PAGE_SIZE));
+  _page=Math.max(1,Math.min(p,tp));renderContent();
+  document.getElementById('app')?.scrollIntoView({behavior:'smooth'});
+}
+function wrapTable(tbl,pag){
+  if(!_filtered.length)return`<div class="tbl-wrap"><div class="empty-state"><div class="icon">📭</div><div>${_raw.length?'No items match filters.':'No data loaded.'}</div></div></div>`;
+  return`<div class="tbl-wrap"><div class="tbl-scroll">${tbl}</div>${pag}</div>`;
+}
+let _lastGrp='';
+function maybeGrp(name,cols){
+  const sk=document.getElementById('sort-select')?.value??'name-asc';
+  if(sk!=='name-asc') return '';
+  const g=/[A-Z]/.test((name||'?')[0].toUpperCase())?(name[0].toUpperCase()):'#';
+  if(g===_lastGrp) return '';
+  _lastGrp=g;
+  return`<tr class="grp-row"><td colspan="${cols}">— ${g} —</td></tr>`;
+}
+function divCell(d){
+  if(!d) return`<span class="td-dim">—</span>`;
+  return`<span class="div-chip">${esc(d.name)}</span>${d.code?`<span class="div-code">(${esc(d.code)})</span>`:''}`;
+}
+function getCFCols(items,field){
+  const seen=new Map();
+  items.forEach(i=>Object.keys(i[field]??{}).forEach(k=>{if(!seen.has(k))seen.set(k,cfLabel(k));}));
+  return[...seen.entries()].map(([key,label])=>({key,label}));
+}
+
+/* ── Tab: Quantities ── */
+function renderQtyTab(){
+  const {items,start,total,totalPages}=pageSlice();
+  _lastGrp='';
+  let tHand=0,tOwned=0,tDel=0,tRec=0,tVal=0;
+  let rows='';
+  items.forEach(i=>{
+    rows+=maybeGrp(i.itemName,11);
+    const q=_qty[i.key]??{};
+    tHand+=q.qtyOnHand??0;tOwned+=q.qtyOwned??0;tDel+=q.qtyToDeliver??0;tRec+=q.qtyToReceive??0;tVal+=q.totalValue??0;
+    const sb=i.inactive?`<span class="badge b-inactive">Inactive</span>`:`<span class="badge b-active">Active</span>`;
+    const rc=i.reorderPoint?`<span class="badge b-reorder">✦ ${i.qtyDesired>0?num(i.qtyDesired,0):'Set'}</span>`:`<span class="td-dim">—</span>`;
+    rows+=`<tr>
+      <td class="td-code">${i.itemCode?esc(i.itemCode):'<span class="td-dim">—</span>'}</td>
+      <td class="td-name" title="${esc(i.itemName)}">${esc(i.itemName)}</td>
+      <td class="td-unit">${i.unitName?esc(i.unitName):'<span class="td-dim">—</span>'}</td>
+      <td class="td-num">${breakdownCell(i.key,'qtyOnHand')}</td>
+      <td class="td-num">${breakdownCell(i.key,'qtyOwned')}</td>
+      <td class="td-num">${breakdownCell(i.key,'qtyToDeliver')}</td>
+      <td class="td-num">${breakdownCell(i.key,'qtyToReceive')}</td>
+      <td class="td-num">${q.avgCost>0?num(q.avgCost,2):'<span class="td-dim">—</span>'}</td>
+      <td class="td-num">${q.totalValue>0?`<span class="pos">${num(q.totalValue,2)}</span>`:'<span class="td-dim">—</span>'}</td>
+      <td>${rc}</td><td>${sb}</td>
+    </tr>`;
+  });
+  const foot=`<tfoot><tr>
+    <td colspan="3" style="font-size:10px;color:var(--muted)">PAGE TOTALS — ${items.length} rows</td>
+    <td class="td-num">${num(tHand,2)}</td><td class="td-num">${num(tOwned,2)}</td>
+    <td class="td-num">${num(tDel,2)}</td><td class="td-num">${num(tRec,2)}</td>
+    <td></td><td class="td-num" style="color:var(--green)">${num(tVal,2)}</td><td colspan="2"></td>
+  </tr></tfoot>`;
+  const note=`<div style="padding:8px 14px;font-size:10px;color:var(--muted);font-family:var(--mono);border-bottom:1px solid var(--border);background:#fafbfd">
+    💡 Hover any qty cell for transaction breakdown · Negative Qty to Deliver = invoice entered, delivery pending · Negative Qty to Receive = purchase invoice entered, receipt pending
+  </div>`;
+  const tbl=`<table><thead>
+    <tr class="cg-row">
+      <th class="cg cg-id" colspan="3">Identification</th>
+      <th class="cg cg-qty" colspan="4">Calculated Quantities</th>
+      <th class="cg cg-val" colspan="2">Valuation</th>
+      <th class="cg cg-misc" colspan="2">Status</th>
+    </tr>
+    <tr class="hdr-row">
+      <th>Code</th><th>Item Name</th><th>Unit</th>
+      <th style="text-align:right">Qty On Hand</th>
+      <th style="text-align:right">Qty Owned</th>
+      <th style="text-align:right">Qty to Deliver</th>
+      <th style="text-align:right">Qty to Receive</th>
+      <th style="text-align:right">Avg Cost</th>
+      <th style="text-align:right">Total Value</th>
+      <th style="text-align:right">Reorder</th><th>Status</th>
+    </tr>
+  </thead><tbody>${rows}</tbody>${foot}</table>`;
+  document.getElementById('app').innerHTML=wrapTable(note+tbl,pgHTML(total,totalPages,start));
+}
+
+/* ── Tab: Pricing ── */
+function renderPricingTab(){
+  const {items,start,total,totalPages}=pageSlice();_lastGrp='';let rows='';
+  items.forEach(i=>{
+    rows+=maybeGrp(i.itemName,8);
+    const vl=VALUATION[i.valuationMethod];
+    rows+=`<tr>
+      <td class="td-code">${i.itemCode?esc(i.itemCode):'<span class="td-dim">—</span>'}</td>
+      <td class="td-name" title="${esc(i.itemName)}">${esc(i.itemName)}</td>
+      <td class="td-unit">${i.unitName?esc(i.unitName):'<span class="td-dim">—</span>'}</td>
+      <td>${vl?`<span class="badge b-val">${esc(vl)}</span>`:'<span class="td-dim">—</span>'}</td>
+      <td class="td-num">${i.defPurchasePrice!=null?num(i.defPurchasePrice,2):'<span class="td-dim">—</span>'}</td>
+      <td class="td-num">${i.defSalePrice!=null?num(i.defSalePrice,2):'<span class="td-dim">—</span>'}</td>
+      <td class="td-num">${i.defaultQty!=null?num(i.defaultQty,0):'<span class="td-dim">—</span>'}</td>
+    </tr>`;
+  });
+  const tbl=`<table><thead>
+    <tr class="cg-row"><th class="cg cg-id" colspan="3">Identification</th><th class="cg cg-pri" colspan="2">Method</th><th class="cg cg-pri" colspan="2">Default Prices</th></tr>
+    <tr class="hdr-row"><th>Code</th><th>Item Name</th><th>Unit</th><th>Valuation</th><th style="text-align:right">Purchase Price</th><th style="text-align:right">Sale Price</th><th style="text-align:right">Default Qty</th></tr>
+  </thead><tbody>${rows}</tbody></table>`;
+  document.getElementById('app').innerHTML=wrapTable(tbl,pgHTML(total,totalPages,start));
+}
+
+/* ── Tab: Divisions ── */
+function renderDivisionsTab(){
+  const {items,start,total,totalPages}=pageSlice();_lastGrp='';let rows='';
+  items.forEach(i=>{
+    rows+=maybeGrp(i.itemName,8);
+    const ac=n=>n?`<span style="font-size:10px">${esc(n)}</span>`:`<span class="td-dim">—</span>`;
+    rows+=`<tr>
+      <td class="td-code">${i.itemCode?esc(i.itemCode):'<span class="td-dim">—</span>'}</td>
+      <td class="td-name" title="${esc(i.itemName)}">${esc(i.itemName)}</td>
+      <td>${divCell(i.division)}</td><td>${divCell(i.defaultDivision)}</td>
+      <td style="text-align:center;color:${i.divisionEnabled?'var(--green)':'var(--muted)'}">${i.divisionEnabled?'✓':'✗'}</td>
+      <td>${ac(i.incomeAccountName)}</td><td>${ac(i.expenseAccountName)}</td><td>${ac(i.controlAccountName)}</td>
+    </tr>`;
+  });
+  const tbl=`<table><thead>
+    <tr class="cg-row"><th class="cg cg-id" colspan="2">Identification</th><th class="cg cg-div" colspan="3">Divisions</th><th class="cg cg-misc" colspan="3">Accounts</th></tr>
+    <tr class="hdr-row"><th>Code</th><th>Item Name</th><th>Division</th><th>Default Division</th><th style="text-align:center">Enabled</th><th>Income</th><th>Expense</th><th>Control</th></tr>
+  </thead><tbody>${rows}</tbody></table>`;
+  document.getElementById('app').innerHTML=wrapTable(tbl,pgHTML(total,totalPages,start));
+}
+
+/* ── Tab: Custom Fields ── */
+function renderCFTab(){
+  const {items,start,total,totalPages}=pageSlice();
+  const strC=getCFCols(_filtered,'cfStrings'),decC=getCFCols(_filtered,'cfDecimals');
+  const boolC=getCFCols(_filtered,'cfBooleans'),dateC=getCFCols(_filtered,'cfDates'),arrC=getCFCols(_filtered,'cfStringArrays');
+  const cfCount=strC.length+decC.length+boolC.length+dateC.length+arrC.length;
+  if(!cfCount){document.getElementById('app').innerHTML=`<div class="tbl-wrap"><div class="empty-state"><div class="icon">🏷</div><div>No custom field data found.</div></div></div>`;return;}
+  _lastGrp='';let rows='';
+  items.forEach(i=>{
+    rows+=maybeGrp(i.itemName,2+cfCount);
+    let cells=`<td class="td-code">${i.itemCode?esc(i.itemCode):'<span class="td-dim">—</span>'}</td><td class="td-name" title="${esc(i.itemName)}">${esc(i.itemName)}</td>`;
+    strC.forEach(({key})=>{const v=i.cfStrings[key];cells+=`<td class="cf-cell">${v!=null?esc(String(v)):'<span class="td-dim">—</span>'}</td>`;});
+    decC.forEach(({key})=>{const v=i.cfDecimals[key];cells+=`<td class="td-num">${v!=null?num(Number(v),2):'<span class="td-dim">—</span>'}</td>`;});
+    boolC.forEach(({key})=>{const v=i.cfBooleans[key];cells+=`<td style="text-align:center">${v!=null?(v?'<span style="color:var(--green)">✓</span>':'<span style="color:var(--muted)">✗</span>'):'<span class="td-dim">—</span>'}</td>`;});
+    dateC.forEach(({key})=>{const v=i.cfDates[key];cells+=`<td class="cf-cell">${v?esc(String(v)):'<span class="td-dim">—</span>'}</td>`;});
+    arrC.forEach(({key})=>{const v=i.cfStringArrays[key];const d=Array.isArray(v)?v.join(', '):(v!=null?String(v):null);cells+=`<td class="cf-cell">${d?esc(d):'<span class="td-dim">—</span>'}</td>`;});
+    rows+=`<tr>${cells}</tr>`;
+  });
+  const cgR=[`<th class="cg cg-id" colspan="2">Identification</th>`,strC.length?`<th class="cg cg-cf" colspan="${strC.length}">Text</th>`:'',decC.length?`<th class="cg cg-cf" colspan="${decC.length}">Number</th>`:'',boolC.length?`<th class="cg cg-cf" colspan="${boolC.length}">Yes/No</th>`:'',dateC.length?`<th class="cg cg-cf" colspan="${dateC.length}">Date</th>`:'',arrC.length?`<th class="cg cg-cf" colspan="${arrC.length}">List</th>`:''  ].join('');
+  const hdrR=[`<th>Code</th><th>Item Name</th>`,...strC.map(c=>`<th>${esc(c.label)}</th>`),...decC.map(c=>`<th style="text-align:right">${esc(c.label)}</th>`),...boolC.map(c=>`<th style="text-align:center">${esc(c.label)}</th>`),...dateC.map(c=>`<th>${esc(c.label)}</th>`),...arrC.map(c=>`<th>${esc(c.label)}</th>`)].join('');
+  const tbl=`<table><thead><tr class="cg-row">${cgR}</tr><tr class="hdr-row">${hdrR}</tr></thead><tbody>${rows}</tbody></table>`;
+  document.getElementById('app').innerHTML=wrapTable(tbl,pgHTML(total,totalPages,start));
+}
+
+/* ── Tab: All Fields ── */
+function renderAllTab(){
+  const {items,start,total,totalPages}=pageSlice();_lastGrp='';let rows='';
+  items.forEach(i=>{
+    rows+=maybeGrp(i.itemName,15);
+    const q=_qty[i.key]??{},vl=VALUATION[i.valuationMethod];
+    const sb=i.inactive?`<span class="badge b-inactive">Inactive</span>`:`<span class="badge b-active">Active</span>`;
+    rows+=`<tr>
+      <td class="td-code">${i.itemCode?esc(i.itemCode):'<span class="td-dim">—</span>'}</td>
+      <td class="td-name" title="${esc(i.itemName)}">${esc(i.itemName)}</td>
+      <td class="td-unit">${i.unitName?esc(i.unitName):'<span class="td-dim">—</span>'}</td>
+      <td>${sb}</td>
+      <td class="td-num">${breakdownCell(i.key,'qtyOnHand')}</td>
+      <td class="td-num">${breakdownCell(i.key,'qtyOwned')}</td>
+      <td class="td-num">${breakdownCell(i.key,'qtyToDeliver')}</td>
+      <td class="td-num">${breakdownCell(i.key,'qtyToReceive')}</td>
+      <td class="td-num">${q.avgCost>0?num(q.avgCost,2):'<span class="td-dim">—</span>'}</td>
+      <td class="td-num">${q.totalValue>0?`<span class="pos">${num(q.totalValue,2)}</span>`:'<span class="td-dim">—</span>'}</td>
+      <td>${vl?`<span class="badge b-val">${esc(vl)}</span>`:'<span class="td-dim">—</span>'}</td>
+      <td class="td-num">${i.defPurchasePrice!=null?num(i.defPurchasePrice,2):'<span class="td-dim">—</span>'}</td>
+      <td class="td-num">${i.defSalePrice!=null?num(i.defSalePrice,2):'<span class="td-dim">—</span>'}</td>
+      <td>${divCell(i.division)}</td>
+      <td>${i.reorderPoint?`<span class="badge b-reorder">✦ ${i.qtyDesired>0?num(i.qtyDesired,0):'Set'}</span>`:'<span class="td-dim">—</span>'}</td>
+    </tr>`;
+  });
+  const tbl=`<table><thead>
+    <tr class="cg-row">
+      <th class="cg cg-id" colspan="4">Identification</th>
+      <th class="cg cg-qty" colspan="4">Quantities</th>
+      <th class="cg cg-val" colspan="2">Valuation</th>
+      <th class="cg cg-pri" colspan="3">Pricing</th>
+      <th class="cg cg-div">Division</th>
+      <th class="cg cg-misc">Reorder</th>
+    </tr>
+    <tr class="hdr-row">
+      <th>Code</th><th>Item Name</th><th>Unit</th><th>Status</th>
+      <th style="text-align:right">On Hand</th><th style="text-align:right">Owned</th>
+      <th style="text-align:right">To Deliver</th><th style="text-align:right">To Receive</th>
+      <th style="text-align:right">Avg Cost</th><th style="text-align:right">Total Value</th>
+      <th>Method</th><th style="text-align:right">Purchase</th><th style="text-align:right">Sale</th>
+      <th>Division</th><th style="text-align:right">Reorder</th>
+    </tr>
+  </thead><tbody>${rows}</tbody></table>`;
+  document.getElementById('app').innerHTML=wrapTable(tbl,pgHTML(total,totalPages,start));
+}
+function render(items){}
+</script>
+</body>
+</html>
